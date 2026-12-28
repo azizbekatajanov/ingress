@@ -152,13 +152,21 @@ func TestRouteWatcher(t *testing.T) {
 
 func TestTakeWrapperOpts(t *testing.T) {
 	defer setLanguage("ru")
-	rest, routes := takeWrapperOpts([]string{"--routes=all", "--lang=uz", "/x/sstpc", "--user", "a"})
-	if routes != "all" || language() != "uz" || !reflect.DeepEqual(rest, []string{"/x/sstpc", "--user", "a"}) {
-		t.Errorf("rest=%q routes=%q lang=%s", rest, routes, language())
+	rest, o := takeWrapperOpts([]string{"--routes=all", "--lang=uz", "/x/sstpc", "--user", "a"})
+	if o.routes != "all" || language() != "uz" || !reflect.DeepEqual(rest, []string{"/x/sstpc", "--user", "a"}) {
+		t.Errorf("rest=%q routes=%q lang=%s", rest, o.routes, language())
 	}
-	rest, routes = takeWrapperOpts([]string{"/usr/bin/openfortivpn", "--routes=x"})
-	if routes != "" || len(rest) != 2 {
-		t.Errorf("options after the tool must be left alone: %q %q", rest, routes)
+	rest, o = takeWrapperOpts([]string{"/usr/bin/openfortivpn", "--routes=x"})
+	if o.routes != "" || len(rest) != 2 {
+		t.Errorf("options after the tool must be left alone: %q %q", rest, o.routes)
+	}
+	rest, o = takeWrapperOpts([]string{"--ipsec-conf=/tmp/a.conf", "--ipsec-xauth-rounds=2", "/x/charon"})
+	if o.ipsecConf != "/tmp/a.conf" || o.xauthRounds != "2" || o.fortinetVID || !reflect.DeepEqual(rest, []string{"/x/charon"}) {
+		t.Errorf("ipsec opts: %q %+v", rest, o)
+	}
+	rest, o = takeWrapperOpts([]string{"--ipsec-conf=/tmp/a.conf", "--ipsec-xauth-rounds=1", "--ipsec-fortinet-vid", "/x/charon"})
+	if !o.fortinetVID || !reflect.DeepEqual(rest, []string{"/x/charon"}) {
+		t.Errorf("fortinet vid flag: %q %+v", rest, o)
 	}
 }
 

@@ -113,6 +113,20 @@
               <span class="link inline" id="togglePassword" data-i18n="ui.show">Показать</span>
             </div>
           </div>
+          <div class="field" data-for="fortinet-ipsec">
+            <label data-i18n="ui.f.psk">Общий ключ (pre-shared key)</label>
+            <div class="password-wrap">
+              <input type="password" id="f-psk" autocomplete="off">
+              <span class="link inline" id="togglePsk" data-i18n="ui.show">Показать</span>
+            </div>
+          </div>
+          <div class="toggle-row" data-for="fortinet-ipsec">
+            <div>
+              <div class="toggle-title">FortiToken</div>
+              <div class="toggle-desc" data-i18n="ui.f.fortitoken_desc">После пароля шлюз запрашивает код токена</div>
+            </div>
+            <div class="switch" data-switch="fortinetIpsec.fortiToken"><div class="knob"></div></div>
+          </div>
           <div class="field" data-for="fortinet">
             <label>Realm</label>
             <input type="text" data-bind="fortinet.realm" data-i18n-placeholder="ui.ph.optional" placeholder="необязательно">
@@ -248,6 +262,32 @@
               <div class="toggle-desc" data-i18n="ui.f.connect_on_launch_desc">Вместе с «Запускать при входе в систему» (в «О программе») туннель поднимается сам после входа.</div>
             </div>
             <div class="switch" data-switch="connectOnLaunch"><div class="knob"></div></div>
+          </div>
+          <div class="field" data-for="fortinet-ipsec">
+            <label>Local ID</label>
+            <input type="text" data-bind="fortinetIpsec.localId" data-i18n-placeholder="ui.f.ipsec_localid_ph" placeholder="пусто — имя пользователя">
+          </div>
+          <div class="field" data-for="fortinet-ipsec">
+            <label data-i18n="ui.f.ipsec_subnets">Сети через туннель (CIDR), по одной в строке</label>
+            <textarea class="mono" rows="3" data-bind="fortinetIpsec.subnets" data-lines placeholder="10.0.0.0/8"></textarea>
+            <div class="toggle-desc" data-i18n="ui.f.ipsec_subnets_desc">Пусто — весь трафик через туннель.</div>
+          </div>
+          <div class="field bordered-top" data-for="fortinet-ipsec">
+            <label data-i18n="ui.f.ipsec_ike">Предложения IKE (фаза 1)</label>
+            <input type="text" class="mono" data-bind="fortinetIpsec.ikeProposals" placeholder="aes128-sha256-modp2048,aes256-sha256-modp2048">
+          </div>
+          <div class="field" data-for="fortinet-ipsec">
+            <label data-i18n="ui.f.ipsec_esp">Предложения ESP (фаза 2)</label>
+            <input type="text" class="mono" data-bind="fortinetIpsec.espProposals" placeholder="aes128-sha256-modp2048,aes256-sha256-modp2048">
+            <div class="toggle-desc" data-i18n="ui.f.ipsec_proposals_desc">Пусто — как в мастере FortiGate: AES128/AES256, SHA256, DH 14.</div>
+          </div>
+          <div class="field bordered-top" data-for="fortinet-ipsec">
+            <label data-i18n="ui.f.ipsec_vendor">Идентификатор клиента (Vendor ID)</label>
+            <select data-bind="fortinetIpsec.vendorId">
+              <option value="" data-i18n="ui.f.ipsec_vendor_own">Свой (Ingress)</option>
+              <option value="fortinet" data-i18n="ui.f.ipsec_vendor_forti">Как у FortiClient</option>
+            </select>
+            <div class="toggle-desc" data-i18n="ui.f.ipsec_vendor_desc">По умолчанию честный Vendor ID Ingress. «Как у FortiClient» — только если шлюз настроен на свой клиент.</div>
           </div>
           <div class="field" data-for="sstp">
             <label data-i18n="ui.f.sstp_routes">Route through the tunnel</label>
@@ -398,6 +438,10 @@
           <div class="type-option" data-type="fortinet">
             <div class="type-name">Fortinet SSL-VPN</div>
             <div class="type-desc" data-i18n="ui.type.fortinet">FortiGate · через openfortivpn</div>
+          </div>
+          <div class="type-option" data-type="fortinet-ipsec" id="typeOptionIpsec">
+            <div class="type-name">Fortinet IPsec</div>
+            <div class="type-desc" data-i18n="ui.type.fortinet_ipsec">FortiGate IPsec dial-up (IKEv1, PSK + XAuth) · через strongSwan</div>
           </div>
           <div class="type-option" data-type="cisco">
             <div class="type-name">Cisco Secure Client</div>

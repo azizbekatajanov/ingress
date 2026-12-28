@@ -109,16 +109,18 @@ type liveConnection struct {
 	// context for a Fallback error (see lineEvent.Fallback).
 	prevLine string
 	// replies: see backendLaunch.PromptReplies; entries are deleted once used.
-	replies     map[string]string
-	stdin       io.WriteCloser
-	cleanup     func()
-	status      Status
-	assignedIP  string
-	iface       string
-	startedAt   time.Time
-	otpDeadline time.Time
-	logLines    []LogLine
-	lastError   string
+	replies map[string]string
+	// repliesReask: see backendLaunch.PromptRepliesAreReask.
+	repliesReask bool
+	stdin        io.WriteCloser
+	cleanup      func()
+	status       Status
+	assignedIP   string
+	iface        string
+	startedAt    time.Time
+	otpDeadline  time.Time
+	logLines     []LogLine
+	lastError    string
 	// errorSticky: lastError came from a sticky event (see lineEvent.Sticky).
 	errorSticky bool
 	// cancelPreAuth stops a running pre-auth step (closes the SAML window);
@@ -309,6 +311,15 @@ func (m *Manager) connect(profileID string) error {
 	if err != nil {
 		return fmt.Errorf("reading password from keychain: %w", err)
 	}
+	var psk string
+	if profile.Type == ProfileTypeFortinetIPsec {
+		if other := m.activeIPsecProfile(profileID); other != "" {
+			return errors.New(T("ipsec.err.one_at_a_time", other))
+		}
+		if psk, err = LoadPSK(profileID); err != nil {
+			return fmt.Errorf("reading pre-shared key from keychain: %w", err)
+		}
+	}
 
 	conn := &liveConnection{
 		profileID: profileID,
@@ -320,7 +331,7 @@ func (m *Manager) connect(profileID string) error {
 
 	pa, hasPreAuth := backend.(preAuthenticator)
 	if !hasPreAuth || !pa.NeedsPreAuth(profile) {
-		if err := m.launch(conn, profile, toolPath, authInput{Password: password}); err != nil {
+		if err := m.launch(conn, profile, toolPath, authInput{Password: password, PSK: psk}); err != nil {
 			return err
 		}
 		return nil
@@ -350,6 +361,33 @@ func (m *Manager) connect(profileID string) error {
 		}
 	}()
 	return nil
+}
+
+// activeIPsecProfile names another profile whose IPsec tunnel is up or
+// coming up, or returns "". Only one can run: on macOS the kernel takes
+// ESP-in-UDP on a single system-wide port (net.inet.ipsec.esp_port, which
+// charon sets), and charon's pidfile and UDP 500/4500 are per machine.
+func (m *Manager) activeIPsecProfile(except string) string {
+	m.mu.Lock()
+	var others []*liveConnection
+	for id, c := range m.conns {
+		if id != except && c.backend != nil && c.backend.Component() == "charon" {
+			others = append(others, c)
+		}
+	}
+	m.mu.Unlock()
+	for _, c := range others {
+		c.mu.Lock()
+		st := c.status
+		c.mu.Unlock()
+		if st == StatusConnecting || st == StatusOtp || st == StatusChoose || st == StatusConnected {
+			if p, ok := m.store.Get(c.profileID); ok && p.Name != "" {
+				return p.Name
+			}
+			return c.profileID
+		}
+	}
+	return ""
 }
 
 // launch starts the elevated client for conn. On error nothing is left
@@ -385,6 +423,7 @@ func (m *Manager) launch(conn *liveConnection, profile Profile, toolPath string,
 	conn.stdin = proc.Stdin()
 	conn.redact = launch.Stdin
 	conn.replies = launch.PromptReplies
+	conn.repliesReask = launch.PromptRepliesAreReask
 	conn.cleanup = func() {
 		elevateCleanup()
 		cleanupLaunch()
@@ -563,6 +602,7 @@ func (m *Manager) handleLine(conn *liveConnection, line string, prompt bool) {
 	conn.mu.Lock()
 	status := conn.status
 	cancelling := conn.cancelling
+	reask := conn.repliesReask
 	reply, autoReply := conn.replies[strings.TrimSpace(line)]
 	if prompt && autoReply && !cancelling {
 		delete(conn.replies, strings.TrimSpace(line))
@@ -570,7 +610,11 @@ func (m *Manager) handleLine(conn *liveConnection, line string, prompt bool) {
 	conn.mu.Unlock()
 
 	if prompt && autoReply && !cancelling {
-		conn.addLog(T("log.reprompt", strings.TrimSpace(line)))
+		msg := "log.reply_sent"
+		if reask {
+			msg = "log.reprompt"
+		}
+		conn.addLog(T(msg, strings.TrimSpace(line)))
 		if _, err := io.WriteString(conn.stdin, reply+"\n"); err != nil {
 			conn.addLog(T("log.reply_failed", err))
 		}

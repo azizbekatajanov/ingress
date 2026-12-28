@@ -47,6 +47,7 @@ var knownComponents = []componentInfo{
 	{Name: "openfortivpn", Title: "openfortivpn", VPN: "Fortinet SSL-VPN"},
 	{Name: "openconnect", Title: "OpenConnect", VPN: "GlobalProtect, Cisco"},
 	{Name: "sstpc", Title: "sstpc", VPN: "SSTP"},
+	{Name: "charon", Title: "strongSwan", VPN: "Fortinet IPsec"},
 }
 
 func lookupComponent(name string) (componentInfo, bool) {
@@ -65,6 +66,9 @@ func componentForProfileType(profileType string) string {
 	}
 	if profileType == ProfileTypeSSTP {
 		return "sstpc"
+	}
+	if profileType == ProfileTypeFortinetIPsec {
+		return "charon"
 	}
 	return "openfortivpn"
 }

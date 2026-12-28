@@ -46,7 +46,8 @@ const terminateGrace = 6 * time.Second
 // our situation. pty.Start() allocates a fresh pty unconditionally, with no
 // dependency on our own stdio, closing that gap.
 func runPtyExec(args []string) {
-	args, routes := takeWrapperOpts(args)
+	args, wo := takeWrapperOpts(args)
+	routes := wo.routes
 	if len(args) < 1 {
 		os.Exit(64) // EX_USAGE
 	}
@@ -72,9 +73,22 @@ func runPtyExec(args []string) {
 		fmt.Fprintf(os.Stderr, "[pty-exec] setuid(0) failed: %v\n", err)
 	}
 
+	// charon (Fortinet IPsec): the wrapper writes its strongswan.conf
+	// itself, as root — see ipsec_root.go.
+	ipsecEnv, ipsecCleanup, err := prepareCharon(tool, wo)
+	if err != nil {
+		fmt.Println(T("ptyexec.refused", args[0], err))
+		os.Exit(126)
+	}
+	defer ipsecCleanup()
+
 	cmd := exec.Command(args[0], args[1:]...)
+	if ipsecEnv != nil {
+		cmd.Env = append(os.Environ(), ipsecEnv...)
+	}
 	f, err := pty.Start(cmd)
 	if err != nil {
+		ipsecCleanup() // os.Exit skips the defer
 		os.Exit(1)
 	}
 	// pty.Start() (see creack/pty's start.go) always sets Setsid: true on

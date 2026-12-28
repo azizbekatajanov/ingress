@@ -43,6 +43,8 @@ type vpnBackend interface {
 type authInput struct {
 	Password string
 	SAML     *samlResult
+	// PSK is the IPsec pre-shared key (Fortinet IPsec profiles only).
+	PSK string
 }
 
 // preAuthenticator is implemented by backends that may need to do work
@@ -68,6 +70,12 @@ type backendLaunch struct {
 	// goes to Parse like any other. Replies are secrets: they're masked in
 	// the log like Stdin.
 	PromptReplies map[string]string
+	// PromptRepliesAreReask marks the replies above as answers to a prompt
+	// the credentials were already given for once (e.g. via Stdin), so the
+	// prompt means the client is re-asking. The log then says so. When
+	// false the prompt is the expected first and only way to deliver the
+	// reply (e.g. IPsec's XAuth password), and the log stays neutral.
+	PromptRepliesAreReask bool
 	// Target is what the log shows as "Подключение к <Target>...".
 	Target string
 	// WrapperOpts go to Ingress' own root wrapper (`--pty-exec`), not to
@@ -138,6 +146,10 @@ func backendFor(profileType string) (vpnBackend, error) {
 		return globalProtectBackend{}, nil
 	case ProfileTypeSSTP:
 		return sstpBackend{}, nil
+	case ProfileTypeFortinetIPsec:
+		// A fresh value per connection: it remembers the virtual IP until
+		// the CHILD_SA is up.
+		return &ipsecBackend{}, nil
 	case ProfileTypeCisco:
 		// A fresh value per connection: it tracks the server's last form
 		// message/error between lines.

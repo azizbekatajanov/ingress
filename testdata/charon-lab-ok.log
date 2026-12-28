@@ -1,0 +1,48 @@
+00[DMN] Starting IKE charon daemon (strongSwan 6.2.0, Linux 7.0.14-linuxkit, aarch64)
+00[LIB] providers loaded by OpenSSL: legacy default
+00[CFG] install DNS servers in '/opt/ss/etc/resolv.conf'
+00[KNL] received netlink error: Unknown device type (95)
+00[KNL] failed to create XFRM interface 'xfrmi-test-9644'
+00[LIB] loaded plugins: charon random nonce x509 revocation constraints pubkey pkcs1 pkcs7 pgp dnskey sshkey pem openssl pkcs8 compsigs xcbc cmac kdf drbg attr kernel-netlink resolve socket-default vici updown xauth-generic ingress-xauth counters
+00[JOB] spawning 16 worker threads
+00[DMN] executing start script 'load' ('/opt/ss/sbin/swanctl' --load-all --noprompt --file '/e2e/swanctl.conf' 2>&1)
+00[DMN] load: opening directory '/e2e/x509' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/x509ca' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/x509ocsp' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/x509aa' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/x509ac' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/x509crl' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/pubkey' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/private' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/rsa' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/ecdsa' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/pkcs8' failed: No such file or directory
+00[DMN] load: opening directory '/e2e/pkcs12' failed: No such file or directory
+11[CFG] loaded IKE shared key with id 'ike-ingress' for: '%any'
+00[DMN] load: loaded ike secret 'ike-ingress'
+10[CFG] WARNING: IKEv1 support is deprecated and will be removed soon, configure 'version = 2' in order to use IKEv2
+10[CFG] added vici connection: ingress
+10[CFG] vici initiating 'ingress'
+10[IKE] initiating Aggressive Mode IKE_SA ingress[1] to 192.168.80.2
+00[DMN] load: no authorities found, 0 unloaded
+00[DMN] load: no pools found, 0 unloaded
+00[DMN] load: loaded connection 'ingress'
+00[DMN] load: successfully loaded 1 connections, 0 unloaded
+15[IKE] received XAuth vendor ID
+15[IKE] received DPD vendor ID
+15[IKE] received FRAGMENTATION vendor ID
+15[IKE] received NAT-T (RFC 3947) vendor ID
+15[CFG] selected proposal: IKE:AES_CBC_128/HMAC_SHA2_256_128/PRF_HMAC_SHA2_256/MODP_2048
+15[IKE] faking NAT situation to enforce UDP encapsulation
+XAuth password: 14[IKE] XAuth authentication of 'labuser' (myself) successful
+14[IKE] IKE_SA ingress[1] established between 192.168.80.3[labuser]...192.168.80.2[lab-gw]
+06[IKE] installing DNS server 10.99.0.53 to /opt/ss/etc/resolv.conf
+06[IKE] installing new virtual IP 10.99.1.1
+04[CFG] selected proposal: ESP:AES_CBC_128/HMAC_SHA2_256_128/MODP_2048/NO_EXT_SEQ
+04[IKE] CHILD_SA ingress{1} established with SPIs c106bf76_i c460cf45_o and TS 10.99.1.1/32 === 10.99.0.0/24
+00[DMN] SIGTERM received, shutting down
+00[IKE] closing CHILD_SA ingress{1} with SPIs c106bf76_i (0 bytes) c460cf45_o (0 bytes) and TS 10.99.1.1/32 === 10.99.0.0/24
+00[IKE] sending DELETE for ESP CHILD_SA with SPI c106bf76
+00[IKE] deleting IKE_SA ingress[1] between 192.168.80.3[labuser]...192.168.80.2[lab-gw]
+00[IKE] sending DELETE for IKE_SA ingress[1]
+00[IKE] removing DNS server 10.99.0.53 from /opt/ss/etc/resolv.conf

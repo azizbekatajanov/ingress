@@ -188,7 +188,7 @@ func (globalProtectBackend) Prepare(p Profile, auth authInput, toolPath string) 
 	}
 	args = append(args, server)
 
-	return backendLaunch{Args: args, Stdin: secret, PromptReplies: replies, Target: server}, nil
+	return backendLaunch{Args: args, Stdin: secret, PromptReplies: replies, PromptRepliesAreReask: true, Target: server}, nil
 }
 
 // openconnectHelperDirs lists where helper scripts live relative to the
