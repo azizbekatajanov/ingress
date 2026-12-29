@@ -8,7 +8,7 @@ import "runtime"
 // sync with wails.json's info.productVersion (which drives Info.plist) —
 // there's no build-time wiring between the two, so both are hand-maintained.
 const (
-	AppVersion   = "2.2.0"
+	AppVersion   = "2.3.0"
 	AppAuthor    = "Azizbek Atajanov"
 	AppGithubURL = "https://github.com/azizbekatajanov/ingress"
 )
