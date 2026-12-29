@@ -138,6 +138,9 @@ func (a *App) RemoveProfile(id string) error {
 	if err := DeletePassword(id); err != nil {
 		log.Printf("ingress: failed to delete keychain entry for %s: %v", id, err)
 	}
+	if err := DeletePSK(id); err != nil {
+		log.Printf("ingress: failed to delete keychain PSK entry for %s: %v", id, err)
+	}
 	err := a.store.Remove(id)
 	if a.tray != nil {
 		a.tray.OnProfilesChanged()
@@ -153,6 +156,15 @@ func (a *App) GetPassword(profileID string) (string, error) {
 
 func (a *App) SetPassword(profileID, password string) error {
 	return SavePassword(profileID, password)
+}
+
+// GetPSK / SetPSK: the pre-shared key of a Fortinet IPsec profile.
+func (a *App) GetPSK(profileID string) (string, error) {
+	return LoadPSK(profileID)
+}
+
+func (a *App) SetPSK(profileID, psk string) error {
+	return SavePSK(profileID, psk)
 }
 
 // --- Theme ---

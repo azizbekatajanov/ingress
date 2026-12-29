@@ -26,21 +26,39 @@ var (
 	routeRemoteRe = regexp.MustCompile(`(?i)remote\s+IP\s+address\s+([0-9.]+)`)
 )
 
-// takeWrapperOpts removes --routes= / --lang= from the front of the
-// wrapper's argv (the tool path, always absolute, comes after them).
-func takeWrapperOpts(args []string) (rest []string, routes string) {
+// wrapperOpts are the options for Ingress' root wrapper itself, given
+// before the tool path.
+type wrapperOpts struct {
+	routes string // --routes=, see above
+	// ipsecConf and xauthRounds: see ipsec_root.go.
+	ipsecConf   string
+	xauthRounds string
+	// fortinetVID: send FortiClient's IKE vendor IDs, not strongSwan's.
+	fortinetVID bool
+}
+
+// takeWrapperOpts removes the wrapper's own options (--routes=, --lang=,
+// --ipsec-*) from the front of its argv (the tool path, always absolute,
+// comes after them).
+func takeWrapperOpts(args []string) (rest []string, o wrapperOpts) {
 	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
 		switch {
 		case strings.HasPrefix(args[0], routesArgPrefix):
-			routes = strings.TrimPrefix(args[0], routesArgPrefix)
+			o.routes = strings.TrimPrefix(args[0], routesArgPrefix)
 		case strings.HasPrefix(args[0], langArgPrefix):
 			setLanguage(strings.TrimPrefix(args[0], langArgPrefix))
+		case strings.HasPrefix(args[0], ipsecConfArgPrefix):
+			o.ipsecConf = strings.TrimPrefix(args[0], ipsecConfArgPrefix)
+		case strings.HasPrefix(args[0], ipsecRoundsArgPrefix):
+			o.xauthRounds = strings.TrimPrefix(args[0], ipsecRoundsArgPrefix)
+		case args[0] == ipsecFortinetVIDArg:
+			o.fortinetVID = true
 		default:
-			return args, routes
+			return args, o
 		}
 		args = args[1:]
 	}
-	return args, routes
+	return args, o
 }
 
 // routeTargets validates spec; nil if there's nothing (valid) to route.

@@ -22,6 +22,33 @@ func LoadPassword(profileID string) (string, error) {
 	return pw, err
 }
 
+// The IPsec pre-shared key is a second secret of the same profile, kept in
+// its own keychain item so it never mixes with the password.
+func pskAccount(profileID string) string { return profileID + "/psk" }
+
+func SavePSK(profileID, psk string) error {
+	if psk == "" {
+		return DeletePSK(profileID)
+	}
+	return keyring.Set(keyringService, pskAccount(profileID), psk)
+}
+
+func LoadPSK(profileID string) (string, error) {
+	psk, err := keyring.Get(keyringService, pskAccount(profileID))
+	if err == keyring.ErrNotFound {
+		return "", nil
+	}
+	return psk, err
+}
+
+func DeletePSK(profileID string) error {
+	err := keyring.Delete(keyringService, pskAccount(profileID))
+	if err == keyring.ErrNotFound {
+		return nil
+	}
+	return err
+}
+
 func DeletePassword(profileID string) error {
 	err := keyring.Delete(keyringService, profileID)
 	if err == keyring.ErrNotFound {

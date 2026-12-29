@@ -1,6 +1,6 @@
 import {
   GetProfiles, GetSelectedProfileID, SelectProfile, AddProfile, UpdateProfile, RemoveProfile,
-  GetPassword, SetPassword, GetTheme, SetTheme, GetShowHosts, SetShowHosts,
+  GetPassword, SetPassword, GetPSK, SetPSK, GetTheme, SetTheme, GetShowHosts, SetShowHosts,
   ExportProfiles, PickImportFile, ImportProfiles, CancelImport,
   GetLaunchAtLogin, SetLaunchAtLogin,
   Connect, Disconnect, CancelConnect, SubmitOtp, SubmitPrompt, GetSnapshot,
@@ -40,7 +40,7 @@ function applyI18n() {
 }
 function setI18n(bundle) { Object.assign(i18n, bundle); applyI18n(); }
 
-const TYPE_LABELS = { fortinet: 'Fortinet', globalprotect: 'GlobalProtect', cisco: 'Cisco', sstp: 'SSTP' };
+const TYPE_LABELS = { fortinet: 'Fortinet', 'fortinet-ipsec': 'Fortinet IPsec', globalprotect: 'GlobalProtect', cisco: 'Cisco', sstp: 'SSTP' };
 const PROFILE_COLORS = ['#ff6961', '#5ac8fa', '#ffd60a', '#bf5af2', '#30d158', '#ff9f0a'];
 
 const state = {
@@ -54,9 +54,11 @@ const state = {
   theme: 'light',
   showHosts: false, // false = gateway hosts are masked (privacy mode)
   showPassword: false,
+  showPsk: false,
   otpCode: '',
   snapshots: {}, // profileId -> ConnectionSnapshot from the Go backend
   passwords: {}, // profileId -> cached password (fetched from keychain on demand)
+  psks: {}, // profileId -> cached IPsec pre-shared key (keychain, like passwords)
   logos: {}, // profileId -> data: URL of the uploaded logo
   components: [], // ComponentStatus[] from components.go
   componentProgress: {}, // name -> {phase, done, total} while installing/removing
@@ -165,7 +167,7 @@ async function removeProfile(id) {
   if (state.profiles.length <= 1) return;
   try { await RemoveProfile(id); } catch (e) { alert(t('js.err.delete', errText(e))); return; }
   state.profiles = state.profiles.filter(x => x.id !== id);
-  delete state.snapshots[id]; delete state.passwords[id]; delete state.logos[id];
+  delete state.snapshots[id]; delete state.passwords[id]; delete state.psks[id]; delete state.logos[id];
   if (state.selectedProfileId === id) state.selectedProfileId = state.profiles[0].id;
   render();
 }
@@ -181,6 +183,11 @@ const passwordSaveTimers = {};
 function schedulePasswordSave(id, password) {
   clearTimeout(passwordSaveTimers[id]);
   passwordSaveTimers[id] = setTimeout(() => { SetPassword(id, password).catch(() => {}); }, 250);
+}
+const pskSaveTimers = {};
+function schedulePskSave(id, psk) {
+  clearTimeout(pskSaveTimers[id]);
+  pskSaveTimers[id] = setTimeout(() => { SetPSK(id, psk).catch(() => {}); }, 250);
 }
 
 // ---- DOM refs ----
@@ -272,7 +279,9 @@ function render() {
   const allTabs = tabsRow.querySelectorAll('.tab[data-tab]');
   let tabsDef = [];
   if (isConnected) tabsDef = ['status', 'log'];
-  else if (state.showSettings) tabsDef = ['general', 'certificate', 'advanced'];
+  // The certificate tab only for types that have certificate settings.
+  else if (state.showSettings) tabsDef = sp && !$('#viewCertificate').querySelector(`[data-for="${sp.type}"]`)
+    ? ['general', 'advanced'] : ['general', 'certificate', 'advanced'];
   // The log of a failed attempt, or of one still in progress (otherwise the
   // spinner hides everything the client prints).
   const showPastLog = sp && ['disconnected', 'connecting', 'reconnecting'].includes(snap.status) && state.showLog && !state.showSettings;
@@ -323,7 +332,7 @@ function render() {
   if (sp && !isConnected) fillForm(sp);
   if (isConnected && state.activeTab === 'status') fillStatus(sp, snap);
   if ((isConnected && state.activeTab === 'log') || showPastLog) {
-    $('#logTitle').textContent = ({ fortinet: t('js.log.fortinet'), sstp: t('js.log.sstp') })[sp.type] || t('js.log.openconnect');
+    $('#logTitle').textContent = ({ fortinet: t('js.log.fortinet'), sstp: t('js.log.sstp'), 'fortinet-ipsec': t('js.log.ipsec') })[sp.type] || t('js.log.openconnect');
     fillLog(snap);
   }
 
@@ -465,7 +474,7 @@ async function copyLog(snap) {
 const SOURCE_LABELS = { managed: 'js.src.managed', override: 'js.src.override', system: 'js.src.system' };
 
 function componentByName(name) { return state.components.find(c => c.name === name); }
-function componentForProfile(p) { return { globalprotect: 'openconnect', cisco: 'openconnect', sstp: 'sstpc' }[p.type] || 'openfortivpn'; }
+function componentForProfile(p) { return { globalprotect: 'openconnect', cisco: 'openconnect', sstp: 'sstpc', 'fortinet-ipsec': 'charon' }[p.type] || 'openfortivpn'; }
 
 // Wails rejects bound-method promises with an Error whose message is the Go
 // error text; String(e) would prefix it with "Error: ".
@@ -779,6 +788,16 @@ function fillForm(p) {
     $('#f-password').value = pw;
   }
   $('#f-password').type = state.showPassword ? 'text' : 'password';
+  if (p.type === 'fortinet-ipsec') {
+    const psk = state.psks[p.id];
+    if (psk === undefined) {
+      GetPSK(p.id).then(v => { state.psks[p.id] = v || ''; if (selected() && selected().id === p.id) render(); });
+    } else if (document.activeElement !== $('#f-psk')) {
+      $('#f-psk').value = psk;
+    }
+    $('#f-psk').type = state.showPsk ? 'text' : 'password';
+    $('#togglePsk').textContent = state.showPsk ? t('js.hide') : t('ui.show');
+  }
   $('#togglePassword').textContent = state.showPassword ? t('js.hide') : t('ui.show');
 
   const gp = p.type === 'globalprotect';
@@ -838,6 +857,7 @@ $('#showConnectLogBtn').onclick = () => { state.showLog = true; render(); };
 $('#copyLogBtn').onclick = () => { const sp = selected(); if (sp) copyLog(snapshotOf(sp.id)); };
 $('#cancelConnectBtn').onclick = () => { const sp = selected(); if (sp) cancelConnect(sp.id); };
 $('#togglePassword').onclick = () => { state.showPassword = !state.showPassword; render(); };
+$('#togglePsk').onclick = () => { state.showPsk = !state.showPsk; render(); };
 $('#openSettingsLink').onclick = () => { state.showSettings = true; render(); };
 $('#disconnectBtn').onclick = () => { const sp = selected(); if (sp) disconnect(sp.id); };
 $('#clearLogBtn').onclick = () => { const sp = selected(); if (sp) { const s = snapshotOf(sp.id); s.logLines = []; render(); } };
@@ -881,6 +901,11 @@ $('#f-password').addEventListener('input', e => {
   const sp = selected(); if (!sp) return;
   state.passwords[sp.id] = e.target.value;
   schedulePasswordSave(sp.id, e.target.value);
+});
+$('#f-psk').addEventListener('input', e => {
+  const sp = selected(); if (!sp) return;
+  state.psks[sp.id] = e.target.value;
+  schedulePskSave(sp.id, e.target.value);
 });
 document.querySelectorAll('[data-bind]').forEach(n => {
   n.addEventListener(n.tagName === 'SELECT' ? 'change' : 'input', e => {
@@ -1036,6 +1061,8 @@ async function init() {
   state.theme = theme;
   state.components = components || [];
   state.appInfo = appInfo;
+  // Fortinet IPsec runs strongSwan's macOS build only (backend_ipsec.go).
+  $('#typeOptionIpsec').hidden = !(appInfo && appInfo.os === 'darwin');
   await Promise.all(profiles.map(p => GetSnapshot(p.id).then(s => { state.snapshots[p.id] = s; })));
   render();
 }

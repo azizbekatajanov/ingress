@@ -41,7 +41,12 @@ const terminateSentinel = 0x04
 const terminateGrace = 6 * time.Second
 
 func runPtyExec(args []string) {
-	args, routes := takeWrapperOpts(args)
+	args, wo := takeWrapperOpts(args)
+	routes := wo.routes
+	if wo.ipsecConf != "" {
+		// Fortinet IPsec is macOS only (backend_ipsec.go refuses elsewhere).
+		os.Exit(64)
+	}
 	if len(args) < 1 {
 		os.Exit(64) // EX_USAGE
 	}

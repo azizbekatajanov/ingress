@@ -59,6 +59,7 @@ type transferProfile struct {
 	GlobalProtect *GlobalProtectSettings `json:"globalprotect,omitempty"`
 	Cisco         *CiscoSettings         `json:"cisco,omitempty"`
 	SSTP          *SSTPSettings          `json:"sstp,omitempty"`
+	FortinetIPsec *FortinetIPsecSettings `json:"fortinetIpsec,omitempty"`
 }
 
 // stripLocalPaths clears the machine-specific file paths (see above).
@@ -90,6 +91,7 @@ func exportProfiles(ps []Profile, now time.Time) ([]byte, error) {
 		f.Profiles = append(f.Profiles, transferProfile{
 			Name: p.Name, Type: p.Type, Host: p.Host, Port: p.Port, Username: p.Username,
 			Fortinet: p.Fortinet, GlobalProtect: p.GlobalProtect, Cisco: p.Cisco, SSTP: p.SSTP,
+			FortinetIPsec: p.FortinetIPsec,
 		})
 	}
 	data, err := json.MarshalIndent(f, "", "  ")
@@ -118,6 +120,11 @@ func cloneProfile(p Profile) Profile {
 		v := *p.SSTP
 		v.Subnets = append([]string(nil), v.Subnets...)
 		p.SSTP = &v
+	}
+	if p.FortinetIPsec != nil {
+		v := *p.FortinetIPsec
+		v.Subnets = append([]string(nil), v.Subnets...)
+		p.FortinetIPsec = &v
 	}
 	return p
 }
@@ -160,6 +167,7 @@ func parseProfiles(r io.Reader) ([]Profile, error) {
 			Name: strings.TrimSpace(tp.Name), Type: tp.Type,
 			Host: strings.TrimSpace(tp.Host), Port: strings.TrimSpace(tp.Port), Username: strings.TrimSpace(tp.Username),
 			Fortinet: tp.Fortinet, GlobalProtect: tp.GlobalProtect, Cisco: tp.Cisco, SSTP: tp.SSTP,
+			FortinetIPsec: tp.FortinetIPsec,
 		}
 		if err := validateImported(p); err != nil {
 			return nil, errors.New(T("xfer.err.profile", i+1, err))
@@ -183,6 +191,7 @@ func validateImported(p Profile) error {
 	blocks := map[string]bool{
 		ProfileTypeFortinet: p.Fortinet != nil, ProfileTypeGlobalProtect: p.GlobalProtect != nil,
 		ProfileTypeCisco: p.Cisco != nil, ProfileTypeSSTP: p.SSTP != nil,
+		ProfileTypeFortinetIPsec: p.FortinetIPsec != nil,
 	}
 	for typ, present := range blocks {
 		if present && typ != p.Type {

@@ -1,5 +1,7 @@
 package main
 
+import "runtime"
+
 // AppVersion and AppAuthor are the single source of truth for the in-app
 // About screen (and the "About Ingress" native menu item in main.go, which
 // opens that same screen rather than a native panel). Keep AppVersion in
@@ -17,8 +19,10 @@ type AppInfo struct {
 	Version   string `json:"version"`
 	Author    string `json:"author"`
 	GithubURL string `json:"githubUrl"`
+	// OS is runtime.GOOS: the frontend offers Fortinet IPsec on darwin only.
+	OS string `json:"os"`
 }
 
 func (a *App) GetAppInfo() AppInfo {
-	return AppInfo{Name: "Ingress", Version: AppVersion, Author: AppAuthor, GithubURL: AppGithubURL}
+	return AppInfo{Name: "Ingress", Version: AppVersion, Author: AppAuthor, GithubURL: AppGithubURL, OS: runtime.GOOS}
 }
